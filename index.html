@@ -51,6 +51,24 @@
   .paudio .ameta{font-size:10.5px;color:var(--muted);white-space:nowrap}
   .paudio.active .ameta{color:#cfd9ea}
   main{flex:1;overflow-y:auto;padding:20px max(28px, calc((100% - 960px) / 2)) 60px;min-width:0}
+  body.cat-mode aside{display:none}
+  .board{display:flex;flex-direction:column;gap:14px;margin-bottom:4px}
+  .cat-row{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px 12px}
+  .cat-head{display:flex;align-items:center;gap:10px;margin-bottom:9px;flex-wrap:wrap}
+  .cat-head .cat-name{font-size:13px;font-weight:600;color:var(--text)}
+  .cat-count{font-size:12px;color:var(--muted)}
+  .cat-hint{font-size:11px;color:#6b7484;margin-left:auto;white-space:nowrap}
+  .cat-scroll{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}
+  .cat-scroll::-webkit-scrollbar{height:8px}
+  .cat-scroll::-webkit-scrollbar-thumb{background:#333b4b;border-radius:8px}
+  .cat-scroll::-webkit-scrollbar-track{background:transparent}
+  .acard{flex:0 0 300px;max-width:300px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;scroll-snap-align:start;transition:border-color .12s,background .12s}
+  .acard:hover{border-color:#46546c}
+  .acard.active{border-color:var(--accent);background:#22304a;box-shadow:0 0 0 1px var(--accent) inset}
+  .acard .aname{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acard .ameta{font-size:11px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .acard .asnip{font-size:12px;color:#b8c0cf;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .player-card.inline-player{position:static;margin:18px 0 12px;padding:0;background:none;backdrop-filter:none;border-bottom:none}
   .player-card{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.95);backdrop-filter:blur(6px);padding:12px 0 12px;border-bottom:1px solid var(--line);margin:-20px 0 16px}
   .player-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .player-row .file{font-size:15px;font-weight:600}
@@ -90,8 +108,8 @@
   <div class="search"><input id="q" type="search" placeholder="搜索文件名 / 类别 / 回答 / 提示词…"></div>
   <div class="sortbox"><span>排序</span>
     <select id="sort">
-      <option value="prompt" selected>按 Prompt 版本</option>
-      <option value="category">按音频类别</option>
+      <option value="category" selected>按音频类别</option>
+      <option value="prompt">按 Prompt 版本</option>
     </select>
   </div>
 </header>
@@ -144,17 +162,28 @@ function buildAudioGroups(){
   return groups;
 }
 
+let catScrollMem = {};
 function renderCategoryMode(){
   const groups = buildAudioGroups();
-  if(!groups.length){ listEl.innerHTML='<div class="empty">没有匹配的记录</div>'; detailEl.innerHTML='<div class="empty">没有匹配的记录</div>'; return; }
+  if(!groups.length){ listEl.innerHTML=''; detailEl.innerHTML='<div class="empty">没有匹配的记录</div>'; return; }
   if(!activeAudio || !groups.some(g=>g.audio===activeAudio)){ activeAudio = groups[0].audio; curPage = 1; }
-  listEl.innerHTML = groups.map(g=>`
-    <div class="item ${g.audio===activeAudio?'active':''}" data-audio="${esc(g.audio)}">
-      <div class="top"><span class="name">${esc(g.audio||'(无音频)')}</span><span class="badge cat">${esc(g.category)}</span></div>
-      <div class="meta"><span class="badge ver">${g.versions.length} 个版本</span><span>最新 ${esc(fmtTime(g.latest.timestamp))}</span><span>Prompt v${g.maxPv}</span></div>
-      <div class="snippet">${esc((g.latest.answer||g.latest.error||'').slice(0,110))}</div>
-    </div>`).join('');
-  listEl.querySelectorAll('.item').forEach(el=>el.onclick=()=>{ activeAudio=el.dataset.audio; curPage=1; renderCategoryMode(); });
+  const cmap = new Map();
+  for(const g of groups){ if(!cmap.has(g.category)) cmap.set(g.category, []); cmap.get(g.category).push(g); }
+  const cats = [...cmap.keys()].sort((a,b)=> catRank(a)-catRank(b));
+  const board = cats.map(cat=>{
+    const list = cmap.get(cat);
+    const totalVers = list.reduce((n,g)=>n+g.versions.length,0);
+    const cards = list.map(g=>`
+      <div class="acard ${g.audio===activeAudio?'active':''}" data-audio="${esc(g.audio)}">
+        <div class="aname">${esc(g.audio||'(无音频)')}</div>
+        <div class="ameta"><span class="badge ver">${g.versions.length} 个版本</span><span>最新 ${esc(fmtTime(g.latest.timestamp))}</span><span>Prompt v${g.maxPv}</span></div>
+        <div class="asnip">${esc((g.latest.answer||g.latest.error||'').slice(0,90))}</div>
+      </div>`).join('');
+    return `<section class="cat-row" data-cat="${esc(cat)}">
+      <div class="cat-head"><span class="badge cat">${esc(cat)}</span><span class="cat-count">${list.length} 个音频 · ${totalVers} 个版本</span>${list.length>1?'<span class="cat-hint">← 左右滑动查看更多 →</span>':''}</div>
+      <div class="cat-scroll">${cards}</div>
+    </section>`;
+  }).join('');
 
   const g = groups.find(x=>x.audio===activeAudio);
   const vers = g.versions;
@@ -164,14 +193,21 @@ function renderCategoryMode(){
   const player = g.audio_rel ? `<audio controls preload="metadata" src="${esc(g.audio_rel)}"></audio>` : `<span class="missing">找不到音频文件</span>`;
   const cards = slice.map((d,i)=> versionCard(d, (curPage-1)*PAGE_SIZE+i+1, vers.length)).join('');
   detailEl.innerHTML = `
-    <div class="player-card"><div class="player-row"><span class="file">${esc(g.audio||'(无音频)')}</span><span class="badge cat">${esc(g.category)}</span>${player}</div></div>
+    <div class="board">${board}</div>
+    <div class="player-card inline-player"><div class="player-row"><span class="file">${esc(g.audio||'(无音频)')}</span><span class="badge cat">${esc(g.category)}</span>${player}</div></div>
     <div class="versions-bar">
-      <span class="title">共 ${vers.length} 个版本${pages>1?` · 每页 ${PAGE_SIZE} 个 · 第 ${curPage} / ${pages} 页`:''}</span>
+      <span class="title">${esc(g.audio||'')} · 共 ${vers.length} 个版本${pages>1?` · 每页 ${PAGE_SIZE} 个 · 第 ${curPage} / ${pages} 页`:''}</span>
       ${pagerHtml(curPage, pages)}
     </div>
     ${cards}
     ${pages>1?`<div class="versions-bar" style="justify-content:flex-end">${pagerHtml(curPage, pages)}</div>`:''}
   `;
+  detailEl.querySelectorAll('.acard').forEach(el=>el.onclick=()=>{ activeAudio=el.dataset.audio; curPage=1; render(); });
+  detailEl.querySelectorAll('.cat-scroll').forEach(el=>{
+    const c = el.closest('.cat-row').dataset.cat;
+    if(catScrollMem[c]) el.scrollLeft = catScrollMem[c];
+    el.addEventListener('scroll', ()=>{ catScrollMem[c] = el.scrollLeft; }, {passive:true});
+  });
   bindCommon(pages);
 }
 
@@ -306,6 +342,7 @@ function bindCommon(pages){
 function render(){
   const total = filtered().length;
   statsEl.textContent = `共 ${DATA.length} 条 · ${new Set(DATA.map(d=>d.audio_name)).size} 个音频 · ${promptCount} 个 Prompt 版本 · 模型 ${modelNames}` + (total!==DATA.length?` · 当前匹配 ${total} 条`:'');
+  document.body.classList.toggle('cat-mode', mode()!=='prompt');
   if(mode()==='prompt') renderPromptMode(); else renderCategoryMode();
 }
 

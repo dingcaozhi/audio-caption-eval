@@ -59,7 +59,7 @@
   .hscroll::-webkit-scrollbar-track{background:transparent}
   .answer.clamped{display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
   .vfoot{flex-wrap:wrap}
-  .vhead .expandBtn{margin-left:auto}
+  .vhead .expandBtn{margin-left:auto;font-size:12px;font-weight:600;padding:4px 12px;border-color:var(--accent);color:#dbe8ff;background:#1b2f4f}
   .top-scroll-row{display:flex;align-items:center;gap:8px;margin-top:10px}
   .hbtn{flex:0 0 auto;padding:3px 10px;font-size:14px;line-height:1.4}
   .topscroll{flex:1;min-width:80px;overflow-x:auto;overflow-y:hidden;height:14px}
@@ -314,7 +314,7 @@ function versionCard(d, no, total, compact){
         <span class="badge ${d.status==='ok'?'ok':'err'}">${esc(d.status)}</span>
         ${d.attempts?`<span>尝试 ${esc(d.attempts)} 次</span>`:''}
         ${d.base_url?`<span>base_url <code>${esc(d.base_url)}</code></span>`:''}
-        ${compact?`<button class="btn expandBtn">收起</button>`:''}
+        ${compact?`<button class="btn expandBtn">▲ 收起全文</button>`:''}
       </div>
       <div class="vbody">
         <div class="answer">${esc(d.answer || d.error || '')}</div>
@@ -341,7 +341,7 @@ function bindCommon(pages){
   detailEl.querySelectorAll('.expandBtn').forEach(btn=>btn.onclick=()=>{
     const card = btn.closest('.vcard'); const ans = card && card.querySelector('.answer'); if(!ans) return;
     const collapsed = ans.classList.toggle('clamped');
-    btn.textContent = collapsed ? '展开全文' : '收起';
+    btn.textContent = collapsed ? '▼ 展开全文' : '▲ 收起全文';
   });
   detailEl.querySelectorAll('.copyBtn').forEach(btn=>btn.onclick=async()=>{
     const d = DATA.find(x=>x.idx===+btn.dataset.idx); if(!d) return;

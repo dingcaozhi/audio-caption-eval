@@ -256,8 +256,8 @@ function renderPromptMode(){
     <div class="prompt-card">
       <div class="ptitle"><span class="badge pv">Prompt v${g.pv}</span><strong>当前提示词版本</strong><span class="badge ver">该版本共跑过 ${g.audios.size} 个音频 · ${g.entries.length} 次</span></div>
       <div class="pnote">左侧列表已按 Prompt 版本分组，点开 Prompt 可查看该版本下跑过的音频。</div>
-      <details><summary>User Prompt（${g.user_prompt.length} 字）</summary><pre>${esc(g.user_prompt)}</pre></details>
-      <details><summary>System Prompt（${g.system_prompt.length} 字）</summary><pre>${esc(g.system_prompt)}</pre></details>
+      <details open><summary>User Prompt（${g.user_prompt.length} 字）</summary><pre>${esc(g.user_prompt)}</pre></details>
+      <details open><summary>System Prompt（${g.system_prompt.length} 字）</summary><pre>${esc(g.system_prompt)}</pre></details>
     </div>`;
   const cards = slice.map((d,i)=> versionCard(d, (curPage-1)*PAGE_SIZE+i+1, vers.length)).join('');
   detailEl.innerHTML = `
@@ -289,8 +289,8 @@ function versionCard(d, no, total, compact){
       </div>
       <div class="vbody">
         <div class="answer ${compact?'clamped':''}">${esc(d.answer || d.error || '')}</div>
-        <details><summary>User Prompt（${d.user_prompt.length} 字）</summary><pre>${esc(d.user_prompt)}</pre></details>
-        <details><summary>System Prompt（${d.system_prompt.length} 字）</summary><pre>${esc(d.system_prompt)}</pre></details>
+        <details open><summary>User Prompt（${d.user_prompt.length} 字）</summary><pre>${esc(d.user_prompt)}</pre></details>
+        <details open><summary>System Prompt（${d.system_prompt.length} 字）</summary><pre>${esc(d.system_prompt)}</pre></details>
       </div>
       <div class="vfoot">${compact?`<button class="btn expandBtn">展开全文</button>`:''}<button class="btn copyBtn" data-idx="${d.idx}">复制回答</button></div>
     </div>`;

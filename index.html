@@ -59,6 +59,7 @@
   .hscroll::-webkit-scrollbar-track{background:transparent}
   .answer.clamped{display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
   .vfoot{flex-wrap:wrap}
+  .vhead .expandBtn{margin-left:auto}
   .top-scroll-row{display:flex;align-items:center;gap:8px;margin-top:10px}
   .hbtn{flex:0 0 auto;padding:3px 10px;font-size:14px;line-height:1.4}
   .topscroll{flex:1;min-width:80px;overflow-x:auto;overflow-y:hidden;height:14px}
@@ -313,13 +314,14 @@ function versionCard(d, no, total, compact){
         <span class="badge ${d.status==='ok'?'ok':'err'}">${esc(d.status)}</span>
         ${d.attempts?`<span>尝试 ${esc(d.attempts)} 次</span>`:''}
         ${d.base_url?`<span>base_url <code>${esc(d.base_url)}</code></span>`:''}
+        ${compact?`<button class="btn expandBtn">收起</button>`:''}
       </div>
       <div class="vbody">
-        <div class="answer ${compact?'clamped':''}">${esc(d.answer || d.error || '')}</div>
+        <div class="answer">${esc(d.answer || d.error || '')}</div>
         <details open><summary>User Prompt（${d.user_prompt.length} 字）</summary><pre>${esc(d.user_prompt)}</pre></details>
         <details open><summary>System Prompt（${d.system_prompt.length} 字）</summary><pre>${esc(d.system_prompt)}</pre></details>
       </div>
-      <div class="vfoot">${compact?`<button class="btn expandBtn">展开全文</button>`:''}<button class="btn copyBtn" data-idx="${d.idx}">复制回答</button></div>
+      <div class="vfoot"><button class="btn copyBtn" data-idx="${d.idx}">复制回答</button></div>
     </div>`;
 }
 

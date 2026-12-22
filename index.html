@@ -59,6 +59,14 @@
   .hscroll::-webkit-scrollbar-track{background:transparent}
   .answer.clamped{display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
   .vfoot{flex-wrap:wrap}
+  .top-scroll-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .hbtn{flex:0 0 auto;padding:3px 10px;font-size:14px;line-height:1.4}
+  .topscroll{flex:1;min-width:80px;overflow-x:auto;overflow-y:hidden;height:14px}
+  .topscroll::-webkit-scrollbar{height:8px}
+  .topscroll::-webkit-scrollbar-thumb{background:#3d485c;border-radius:8px}
+  .topscroll::-webkit-scrollbar-track{background:transparent}
+  .topscroll-inner{height:1px}
+  .hscroll-hint{font-size:11px;color:#6b7484;white-space:nowrap}
   .player-card{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.95);backdrop-filter:blur(6px);padding:12px 0 12px;border-bottom:1px solid var(--line);margin:-20px 0 16px}
   .player-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .player-row .file{font-size:15px;font-weight:600}
@@ -173,16 +181,35 @@ function renderCategoryMode(){
   const player = g.audio_rel ? `<audio controls preload="metadata" src="${esc(g.audio_rel)}"></audio>` : `<span class="missing">找不到音频文件</span>`;
   const cards = vers.map((d,i)=> versionCard(d, i+1, vers.length, true)).join('');
   detailEl.innerHTML = `
-    <div class="player-card"><div class="player-row"><span class="file">${esc(g.audio||'(无音频)')}</span><span class="badge cat">${esc(g.category)}</span>${player}</div></div>
+    <div class="player-card">
+      <div class="player-row"><span class="file">${esc(g.audio||'(无音频)')}</span><span class="badge cat">${esc(g.category)}</span>${player}</div>
+      <div class="top-scroll-row">
+        <button class="btn hbtn" id="hLeft" title="向左滑动">‹</button>
+        <div class="topscroll" id="topscroll"><div class="topscroll-inner" id="topscrollInner"></div></div>
+        <button class="btn hbtn" id="hRight" title="向右滑动">›</button>
+        <span class="hscroll-hint">左右滑动查看更多</span>
+      </div>
+    </div>
     <div class="versions-bar">
-      <span class="title">共 ${vers.length} 个版本 · 单行横排${vers.length>2?' · 左右滑动查看更多 →':''}</span>
+      <span class="title">共 ${vers.length} 个版本 · 单行横排</span>
     </div>
     <div class="hscroll" id="hscroll">${cards}</div>
   `;
   const hs = document.getElementById('hscroll');
-  if(hs){
-    if(hscrollMem[g.audio]) hs.scrollLeft = hscrollMem[g.audio];
-    hs.addEventListener('scroll', ()=>{ hscrollMem[g.audio] = hs.scrollLeft; }, {passive:true});
+  const ts = document.getElementById('topscroll');
+  const tsi = document.getElementById('topscrollInner');
+  if(hs && ts && tsi){
+    const syncWidth = ()=>{ tsi.style.width = hs.scrollWidth + 'px'; };
+    syncWidth();
+    window.addEventListener('resize', syncWidth);
+    let lock = false;
+    const apply = (left)=>{ if(lock) return; lock = true; hs.scrollLeft = left; ts.scrollLeft = left; hscrollMem[g.audio] = left; lock = false; };
+    if(hscrollMem[g.audio]) apply(hscrollMem[g.audio]);
+    hs.addEventListener('scroll', ()=>{ if(lock) return; lock = true; ts.scrollLeft = hs.scrollLeft; hscrollMem[g.audio] = hs.scrollLeft; lock = false; }, {passive:true});
+    ts.addEventListener('scroll', ()=>{ if(lock) return; lock = true; hs.scrollLeft = ts.scrollLeft; hscrollMem[g.audio] = ts.scrollLeft; lock = false; }, {passive:true});
+    const step = ()=> Math.max(280, Math.round(hs.clientWidth * 0.7));
+    document.getElementById('hLeft').onclick = ()=>{ hs.scrollBy({left: -step(), behavior:'smooth'}); };
+    document.getElementById('hRight').onclick = ()=>{ hs.scrollBy({left: step(), behavior:'smooth'}); };
   }
   bindCommon(0);
 }

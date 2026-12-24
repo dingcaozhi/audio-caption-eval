@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="caption-votes" content="https://39.103.49.229/api/caption-votes">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gemini 音频描述日志</title>
 <style>
@@ -51,8 +52,8 @@
   .paudio .ameta{font-size:10.5px;color:var(--muted);white-space:nowrap}
   .paudio.active .ameta{color:#cfd9ea}
   main{flex:1;overflow-y:auto;padding:20px 28px 60px;min-width:0}
-  .hscroll{display:grid;grid-auto-flow:column;grid-template-rows:minmax(0, auto);grid-auto-columns:minmax(520px, 600px);gap:12px;overflow-x:auto;padding:2px 2px 12px;scroll-snap-type:x proximity}
-  .hscroll .vcard{margin-bottom:0;scroll-snap-align:start;display:flex;flex-direction:column}
+  .hscroll{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 12px;scroll-snap-type:x proximity}
+  .hscroll .vcard{--default-width:600px;flex:none;margin-bottom:0;scroll-snap-align:start;display:flex;flex-direction:column}
   .hscroll .vbody{flex:1}
   .hscroll::-webkit-scrollbar{height:9px}
   .hscroll::-webkit-scrollbar-thumb{background:#333b4b;border-radius:8px}
@@ -86,7 +87,16 @@
   .pager .pg{font-size:12px;min-width:30px;padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer}
   .pager .pg.active{background:#22304a;border-color:var(--accent);color:#fff;font-weight:600}
   .pager .pg:disabled{opacity:.35;cursor:default}
-  .vcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+  .vcard{position:relative;width:var(--card-width,var(--default-width,100%));max-width:100%;min-width:min(320px,100%);background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+  .card-grip{position:absolute;inset:0 0 0 auto;width:12px;cursor:ew-resize;touch-action:none;user-select:none;outline:none}
+  .card-grip::before{content:"";position:absolute;top:15px;right:4px;width:3px;height:22px;border-inline:1px solid var(--muted)}
+  .card-grip:is(:hover,:focus-visible,.dragging){background:#6ea8fe22;box-shadow:inset -3px 0 var(--accent)}
+  .card-grip:is(:hover,:focus-visible,.dragging)::before{border-color:var(--accent)}
+  body.sizing-card{user-select:none;cursor:ew-resize}
+  body.sizing-card .hscroll{scroll-snap-type:none}
+  .width-tip{display:none;position:fixed;z-index:10;pointer-events:none;background:var(--accent);color:var(--bg);font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px}
+  .dragging .width-tip{display:block}
+  .size-hint{font-size:12px;color:var(--muted)}
   .vhead{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2);font-size:12px;color:var(--muted)}
   .vhead .vno{color:var(--text);font-weight:600;font-size:13px}
   .vbody{padding:14px 16px}
@@ -97,6 +107,25 @@
   details pre{margin:0;padding:0 12px 12px;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.65;color:#cfd6e3;max-height:380px;overflow:auto}
   .btn{font-size:12px;padding:4px 10px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer}
   .btn:hover{border-color:var(--accent)}
+  .vote-status{display:inline-flex;gap:6px;align-items:center;font-size:12px;white-space:nowrap;color:var(--muted)}
+  .vote-status::before{content:"";height:7px;width:7px;border-radius:50%;background:var(--warn)}
+  .vote-status[data-state="ready"]::before{background:var(--ok)}
+  .vote-status[data-state="error"]::before{background:var(--bad)}
+  .ratings{display:flex;align-items:center;gap:7px;padding:12px 16px 0;flex-wrap:wrap}
+  .ratings+.vbody{padding-top:9px}
+  .rating{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;border:1px solid #3a4251;
+    border-radius:8px;padding:5px 10px;background:var(--panel2);color:var(--text);cursor:pointer}
+  .rating svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+  .rating[data-choice="-1"] svg{transform:rotate(180deg)}
+  .rating b{font-weight:600;font-variant-numeric:tabular-nums}
+  .rating[data-choice="1"]{--tone:#65d9ae}
+  .rating[data-choice="-1"]{--tone:#ff928d}
+  .rating:enabled:hover,.rating[aria-pressed="true"]{border-color:var(--tone);color:var(--tone)}
+  .rating[aria-pressed="true"]{background:color-mix(in srgb,var(--tone) 12%,var(--panel))}
+  .rating[aria-pressed="true"] svg{fill:currentColor}
+  .rating:disabled{opacity:.6;cursor:wait}
+  .vote-hint{font-size:11.5px;color:var(--muted);margin-left:3px}
+  .ratings:focus-within .vote-hint,.ratings:hover .vote-hint{color:var(--text)}
   .empty{color:var(--muted);padding:40px;text-align:center}
   @media (max-width:780px){aside{width:180px;min-width:180px}.item .snippet,.phead .psnip{display:none}main{padding:14px}}
 </style>
@@ -105,6 +134,7 @@
 <header>
   <h1>🎧 Gemini 音频描述日志</h1>
   <span class="stats" id="stats"></span>
+  <span class="vote-status" id="voteStatus" role="status"></span>
   <div class="search"><input id="q" type="search" placeholder="搜索文件名 / 类别 / 回答 / 提示词…"></div>
   <div class="sortbox"><span>排序</span>
     <select id="sort">
@@ -127,6 +157,112 @@ const detailEl = document.getElementById('detail');
 const statsEl = document.getElementById('stats');
 const qEl = document.getElementById('q');
 const sortEl = document.getElementById('sort');
+const voteIds = {"1": "73b6a4db2ff9b9391c45cae5af75c7c1", "2": "7a6c1c36f8d706b28de8d29c398e1370", "3": "ee8212a64cf5cc533547c021311c612f", "4": "3d08e721f77f1eb154aa869bfd50a1e4", "5": "60afa6a9ef65b42d8dd0003e762180df", "6": "dedd5d0a99f4702aa3d9e75527e4e453", "7": "34be2887df91ba8af1a9698df05f82dd", "8": "d0211b6a390e4871943357d01b477032", "9": "79c77be68e3e80fe9f056e478295bb2c", "10": "c0c94758b251f3779a337e2466d23fd6", "11": "76adf89c41782b8fe6b726e3b960bfe8", "12": "4026d4497ea554cac21651eff57decd0", "13": "8216577f0284fbbc9ce1d64237c1d4bc", "14": "d0a9297cc3180ac8c660f8d390b4d5d3", "15": "ef437bc356b384a3c1597594c85dfd53", "16": "c733c34e51923a3be985054178d1cbb0", "17": "0557f639837f73795ead75f0ce3061c1", "18": "4e0ae0e2bc998b0013ee8b4a8f7d4c19", "19": "98b1ff964ec107e7b7f49cdf711563a6", "20": "59afba18f7716587010fff234ce5ca25", "21": "6b094ea84341010bffb72559ab266f77", "22": "490abe175a529d44f0ed8a0c1c40df19", "23": "c842c1b5d1390dada7eda7c5f40c9a72", "24": "c9bac9ca37888411faffcad62b86b03a", "25": "a4793120476aed7de713eba7e7a25290", "26": "29aebd5cf710a2bb65af691ab4bcc907", "27": "6591e9aef593f86f4d3d5d03aed13cc0", "28": "2108eeb5c5d775a5684c8fee1c6bb5e1", "29": "9e87ca859e7b37a7753be269eb471008", "30": "59a962cd51247df0d25c100c5593fe18", "31": "1acdafc82887aea1c5490d6ec643f5b1", "32": "9924ea91137d1ccba8367197b4e14aa6", "33": "4e82a1f11181827902f057b36de4eed2", "34": "5a0cc770d74d97d17fc22c2f53b3b736", "35": "1d6bcb6389652de94451f882253247b0", "36": "da10f1e9b7391509df43a5005a977a4f", "37": "466e0fd30f98636d756e9ddade6f55a0", "38": "7705d48f6a72a6711690e58feaaa432f", "39": "f24b218ca9a60ed474d33207c52b06ed", "40": "131612b24338641bd380dfe683b3c6bd", "41": "fbe2f7c1fe7cfa3a3221081f5ed339f1", "42": "f511b5173fedc55bbbbd4873e71e3139", "43": "0f7ced3c9a1074e25a59c5a0eda2e811", "44": "9a3b701a52ef2566c8a0f2658e624b5e", "45": "3acd829829968288921c079d9614f0a7", "46": "49998367b16c06aa34ba5a89d22b20a4", "61": "af44f72cf6af7411c87102b2f1e1a901", "62": "1543e1baffc7385ee03c91d0104fb815", "63": "67052d5db9a33f9ed26a41493b228218", "64": "21a0b8a43019319b186ecdb582cefbab", "65": "f4f815ab84ec8ca3f7ed80a1214d8c29", "66": "0e273b9badc6c8900b25871701bca4f1", "67": "3be53dffdbddbdfee6f5ac1bb321516f", "68": "bb2ed54cb60eef4c4f9752ec226f0b6f", "69": "825e9f085e4d0ed5c5c390ef58f559a9", "70": "e2f41a9312fb3c3c916ea97ea438c4a4", "71": "2df4cff7617b301fa222deed2ac71427", "72": "2c485232953a772ac98e81ae1cf9d0fc", "73": "498eab67705d12d8fd1384e85710f225", "74": "a005fc37dfb4210f45d10235467ce4e0", "75": "34e0e8a5ed27f474e1c818f24dded5f4", "76": "54eef90edee008007f0d1ab045afbf3a", "77": "27dc06fa05851f240a120dcaa68f6237", "78": "6e16226bab81b43a4cf1fcea35891927", "79": "1e4484119c3750fe064c0b72f709e94c", "80": "0aeccf0696cf4a311a68abb9553c5880", "81": "49820a1a8eb8bb30ee2401891d506f08", "82": "7189138aa4a097466aceec2a7d0ff85d", "83": "9ca7a0fcbbffc95306c382743a5336f9", "84": "ee1cec3d6ba40e316dac3f3f9e758d06", "85": "e400db7c7ae34fda5937b0b5e951f435", "86": "b856a815456c5e819e11590c1805b8e6", "87": "cc93acfffc916dd56363ad79bfb475f6", "88": "2e4d2dad3f4079f1ec20ba2fb1e08da2", "89": "fcda9707c01be9432d78ea0ba21d5d79", "90": "aa928b8f6c12c13e528c531c4dcf74ff", "91": "76e2609243191d78f297e8492182ed53", "92": "8d91a96e53a25d52a170545e2e3c169b", "93": "f59f854127226907300cad9f46b20f21", "94": "ce1faf0b4301e0c032f88b4afbe5229b", "95": "aad673038e0bc5cc9aca9e0fd4ffd0a2", "96": "765418984a6edd6efc2fdbabaa4e7560", "97": "6cfe3503d11b75b19f4bab3a946781c7", "98": "db89391b883291f0b31cfcecf27d18c7", "99": "15ff326d64c5816afac1abc15acee97e", "100": "9a1d111660a99b981c7c973325bcf452", "101": "7738be99c94d89ccae01b032deb956e2", "102": "e13a42a6e0f56085f70d13677f28ac6d", "103": "c0cb78214ee3c68e08c37a8af9782043", "104": "875d94063290c3c43aa9123c462c9d7e", "105": "b135e15c0c83ca684fa4fca359f05ebe", "106": "230453edf782b61b2551a18d9231a7dc", "107": "38a50dfaad0e2dac53174f069b8a7b16", "108": "0c2f149e85fc6b5966fbadb29cee0a80", "109": "747223b771b1656f84329a349f26e19f", "110": "410770fa14196ae08cd9cdec18bb540e", "111": "7b93f57eb8bcd8b17701a7f5c17f32b0", "112": "3a4bf5167159050e1019904e9f576c2a", "113": "7552bd348f0eea06e435b60d8906f16d", "114": "fc4048384e27db7396b08ce79dce56f4", "115": "b2b89aaa0ba483f0cb7f1fddcf3c7666", "116": "15487de1e6108558a60cf87d5abc2efa", "117": "28de58d37fde44d3d07b9da36df43507", "118": "61c164e82829808d03bdbc2f818b1d72", "119": "4ee62baec01a552ad6ea6a3ada086193", "120": "a113301d7ba12c04c0e06394e545525c", "121": "754916f265252ff3032cfcea57548fa1", "122": "1903def514a8f9567e0f6d9ab0adf3e2", "123": "3b161e153b3aed3c7a78d225750658e1", "124": "a1b5ce7a0455396de582ad1a6d679478", "125": "86317dfc8e618f06d231517a0be97b5c", "126": "3f98313019ec96324a4e0e4f3ccd8941", "127": "2511677c5904c4c48fe7d90515df14d1", "128": "dea922e0d24d317806e43391e10fa705", "129": "255963a48d789488bcfb7750da69ef5f", "130": "282b613a14e658da9ec9b54c7cd9f692", "131": "a9798a489132db8061069fe65ff020dc", "132": "da3f181cda5336dde9e13c48afddc520", "133": "7937abf2d59a662b6ae62eb13454a9c1", "134": "8fb531f29bcfdac167beffd606d609bc", "135": "4125c2f117af91d71f6ad3a44f64d1c2", "136": "6535efa7e5386173d6264c8a2101e53c", "137": "fd6ec720ce5cbb07b86079b542713296", "138": "072953fa6504e712979c29fa2d286f7d", "139": "6c16c4e9f4b79fc82a5e185de3cdcf62", "140": "f74d7095e62c3d90bdbbf0a1f89a8a24", "141": "916f8639e8cf48dcc64762e8d257aeae"};
+// 发布时内嵌到查看器。同一条回答在两种排序下共用一个 ID。
+const voteURL = document.querySelector('meta[name="caption-votes"]').content;
+const voteStatus = document.getElementById('voteStatus');
+const votePrefix = 'caption-vote:preview:';
+const localVotes = new Map();
+let totals = {}, votesReady = !voteURL, savingId = '', requestNumber = 0;
+let persistent = true;
+
+function ratingControls(id){
+  const thumb = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21H3V10h4zM7 10l5-7c1-1 3 0 3 2l-1 4h5a2 2 0 0 1 2 2.5l-2 8A2 2 0 0 1 17 21H7Z"/></svg>';
+  const button = (choice,label)=>`<button type="button" class="rating" data-choice="${choice}" aria-pressed="false">${thumb}${label}<b>–</b></button>`;
+  return `<div class="ratings" data-id="${id}" role="group" aria-label="评价这条 Caption">
+    ${button(1,'赞')}${button(-1,'踩')}<span class="vote-hint" aria-live="polite"></span></div>`;
+}
+
+function previewVote(id){
+  let mine = localVotes.get(id) || 0;
+  if(persistent){
+    try { mine = Number(localStorage.getItem(votePrefix+id)); }
+    catch { persistent = false; }
+  }
+  return {mine, up:Number(mine===1), down:Number(mine===-1)};
+}
+
+function paintVotes(){
+  detailEl.querySelectorAll('.ratings').forEach(row=>{
+    const id = row.dataset.id;
+    const v = voteURL ? (totals[id] || {up:0,down:0,mine:0}) : previewVote(id);
+    for(const b of row.querySelectorAll('.rating')){
+      const choice = Number(b.dataset.choice), selected = v.mine===choice;
+      b.setAttribute('aria-pressed', String(selected));
+      b.disabled = !votesReady || !!savingId;
+      b.querySelector('b').textContent = votesReady ? (choice===1?v.up:v.down) : '–';
+      b.title = (selected?'取消':(v.mine?'改为':''))+(choice===1?'点赞':'点踩');
+    }
+    row.querySelector('.vote-hint').textContent = savingId===id ? '提交中…' :
+      !votesReady ? '等待连接' : v.mine ? '再点取消' : !voteURL ? '仅本机可见' : '每个 IP 一票';
+  });
+  if(!voteURL){
+    voteStatus.textContent=persistent?'本机预览 · 不汇总':'临时预览 · 刷新清空';
+    voteStatus.title='当前未连接投票服务，赞踩只保存在当前浏览器，不会同步给其他人。';
+  }
+}
+
+async function updateVotes(change){
+  if(savingId) return;
+  const n=++requestNumber;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),10000);
+  if(change) savingId=change.id;
+  if(!votesReady) voteStatus.textContent='正在连接投票服务…';
+  paintVotes();
+  try {
+    const res = await fetch(voteURL,{
+      method:change?'POST':'GET', cache:'no-store', credentials:'omit',signal:controller.signal,
+      ...(change?{headers:{'Content-Type':'application/json'},body:JSON.stringify(change)}:{})
+    });
+    if(!res.ok) throw Error('vote service');
+    const data=await res.json();
+    if(n!==requestNumber) return;
+    if(!data.votes || typeof data.votes!=='object') throw Error('invalid response');
+    totals=data.votes;
+    votesReady=true;
+    voteStatus.dataset.state='ready';
+    voteStatus.textContent='共享投票 · 每 IP 一票';
+    voteStatus.title='同一 IP 对同一条回答共用一票。再次点击取消，改选自动替换。';
+  } catch {
+    if(n!==requestNumber) return;
+    votesReady=false;
+    voteStatus.dataset.state='error';
+    voteStatus.textContent=change?'提交未确认 ':'共享投票未连接 ';
+    const retry=document.createElement('button');
+    retry.className='btn'; retry.textContent='重新获取'; retry.onclick=()=>updateVotes();
+    voteStatus.appendChild(retry);
+  } finally {
+    clearTimeout(timeout);
+    if(n===requestNumber){ savingId=''; paintVotes(); }
+  }
+}
+
+function initVotes(){
+  detailEl.addEventListener('click',e=>{
+    const b=e.target.closest('button.rating');
+    if(!b || b.disabled || !votesReady || savingId) return;
+    const id=b.closest('.ratings').dataset.id;
+    const vote=b.getAttribute('aria-pressed')==='true'?0:Number(b.dataset.choice);
+    if(voteURL){ updateVotes({id,vote}); return; }
+    localVotes.set(id,vote);
+    if(persistent){
+      try {
+        if(vote) localStorage.setItem(votePrefix+id,String(vote));
+        else localStorage.removeItem(votePrefix+id);
+      } catch { persistent=false; }
+    }
+    paintVotes();
+  });
+  if(voteURL){
+    updateVotes();
+    setInterval(()=>{ if(!document.hidden && votesReady) updateVotes(); },30000);
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden) updateVotes(); });
+  } else {
+    window.addEventListener('storage',e=>{if(!e.key || e.key.startsWith(votePrefix)) paintVotes()});
+  }
+}
+
 let activeAudio = null;   // 当前音频（两种模式共用）
 let activePv = null;      // Prompt 模式下当前 Prompt 版本
 let curPage = 1;
@@ -166,7 +302,10 @@ function buildAudioGroups(){
 
 let hscrollMem = {};
 let promptOpen = {cat:true, pv:true};
+let scrollObserver;
+const sizeHint = '<span class="size-hint">↔ 拖动卡片右边缘调宽 · 双击还原</span>';
 function renderCategoryMode(){
+  scrollObserver?.disconnect();
   const groups = buildAudioGroups();
   if(!groups.length){ listEl.innerHTML='<div class="empty">没有匹配的记录</div>'; detailEl.innerHTML='<div class="empty">没有匹配的记录</div>'; return; }
   if(!activeAudio || !groups.some(g=>g.audio===activeAudio)){ activeAudio = groups[0].audio; }
@@ -197,17 +336,26 @@ function renderCategoryMode(){
     </div>
     <div class="versions-bar">
       <span class="title">共 ${vers.length} 个版本 · 单行横排</span>
+      ${sizeHint}
       <button class="btn promptToggle" data-scope="cat">${promptOpen.cat?'▲ 收起 Prompt':'▼ 展开 Prompt'}</button>
     </div>
     <div class="hscroll" id="hscroll">${cards}</div>
   `;
+  bindCommon(0);
   const hs = document.getElementById('hscroll');
   const ts = document.getElementById('topscroll');
   const tsi = document.getElementById('topscrollInner');
   if(hs && ts && tsi){
-    const syncWidth = ()=>{ tsi.style.width = hs.scrollWidth + 'px'; };
+    // 两条滚动条的可视宽度不同，保持可滚动距离相同。
+    const syncWidth = ()=>{
+      tsi.style.width = (ts.clientWidth + hs.scrollWidth - hs.clientWidth) + 'px';
+      ts.scrollLeft = hs.scrollLeft;
+    };
     syncWidth();
-    window.addEventListener('resize', syncWidth);
+    scrollObserver = new ResizeObserver(syncWidth);
+    scrollObserver.observe(hs);
+    scrollObserver.observe(ts);
+    hs.querySelectorAll('.vcard').forEach(card=>scrollObserver.observe(card));
     let lock = false;
     const apply = (left)=>{ if(lock) return; lock = true; hs.scrollLeft = left; ts.scrollLeft = left; hscrollMem[g.audio] = left; lock = false; };
     if(hscrollMem[g.audio]) apply(hscrollMem[g.audio]);
@@ -217,7 +365,6 @@ function renderCategoryMode(){
     document.getElementById('hLeft').onclick = ()=>{ hs.scrollBy({left: -step(), behavior:'smooth'}); };
     document.getElementById('hRight').onclick = ()=>{ hs.scrollBy({left: step(), behavior:'smooth'}); };
   }
-  bindCommon(0);
 }
 
 /* ============ 按 Prompt 版本 ============ */
@@ -242,6 +389,7 @@ function buildPromptGroups(){
 }
 
 function renderPromptMode(){
+  scrollObserver?.disconnect();
   const groups = buildPromptGroups();
   if(!groups.length){ listEl.innerHTML='<div class="empty">没有匹配的记录</div>'; detailEl.innerHTML='<div class="empty">没有匹配的记录</div>'; return; }
   if(!activePv || !groups.some(g=>g.pv===activePv)){ activePv = groups[0].pv; activeAudio = null; curPage = 1; }
@@ -298,6 +446,7 @@ function renderPromptMode(){
     ${promptCard}
     <div class="versions-bar">
       <span class="title">该音频在 Prompt v${g.pv} 下的记录：${vers.length} 条${pages>1?` · 第 ${curPage} / ${pages} 页`:''}</span>
+      ${sizeHint}
       ${pagerHtml(curPage, pages)}
     </div>
     ${cards}
@@ -310,6 +459,8 @@ function renderPromptMode(){
 function versionCard(d, no, total, compact, hidePrompts){
   return `
     <div class="vcard" data-idx="${d.idx}">
+      <div class="card-grip" role="separator" tabindex="0" aria-orientation="vertical"
+           aria-label="调整第 ${d.idx} 条记录的卡片宽度" title="左右拖动或使用方向键调宽，双击或按 Enter 还原"><span class="width-tip" aria-hidden="true"></span></div>
       <div class="vhead">
         <span class="vno">版本 ${no} / ${total}</span>
         <span>#${d.idx}</span>
@@ -321,6 +472,7 @@ function versionCard(d, no, total, compact, hidePrompts){
         ${d.base_url?`<span>base_url <code>${esc(d.base_url)}</code></span>`:''}
         ${compact?`<button class="btn expandBtn">▲ 收起全文</button>`:''}
       </div>
+      ${voteIds[d.idx] ? ratingControls(voteIds[d.idx]) : ''}
       <div class="vbody">
         <div class="answer">${esc(d.answer || d.error || '')}</div>
         ${hidePrompts ? '' : `<details class="pdetail" ${promptOpen.cat?'open':''}><summary>User Prompt（${d.user_prompt.length} 字）</summary><pre>${esc(d.user_prompt)}</pre></details>
@@ -338,7 +490,83 @@ function pagerHtml(page, pages){
   return `<div class="pager">${btns}</div>`;
 }
 
+// 每种布局各自记住每条记录的宽度；禁用本地存储时只保存在当前页面。
+const cardWidths = new Map();
+function bindCardWidth(card){
+  const grip = card.querySelector('.card-grip');
+  const tip = grip.querySelector('.width-tip');
+  const key = 'audio-caption:width:' + mode() + ':' + card.dataset.idx;
+  if(!cardWidths.has(key)){
+    try { cardWidths.set(key, Number(localStorage.getItem(key)) || null); } catch {}
+  }
+  const saved = cardWidths.get(key);
+  if(saved && Number.isFinite(saved)) card.style.setProperty('--card-width', saved+'px');
+  function save(width){
+    cardWidths.set(key, width);
+    try {
+      if(width === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(width));
+    } catch {}
+  }
+  function limits(){
+    const box = card.parentElement, css = getComputedStyle(box);
+    const max = Math.floor(box.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight));
+    grip.setAttribute('aria-valuemin', Math.min(320, max));
+    grip.setAttribute('aria-valuemax', max);
+    grip.setAttribute('aria-valuenow', card.offsetWidth);
+    return max;
+  }
+  function resize(width, max){
+    width = Math.min(max, Math.max(320, Math.round(width)));
+    card.style.setProperty('--card-width', width+'px');
+    grip.setAttribute('aria-valuenow', width);
+    tip.textContent = width+' px';
+  }
+  function reset(){
+    card.style.removeProperty('--card-width');
+    save(null);
+    limits();
+  }
+  let drag;
+  grip.onfocus = limits;
+  grip.ondblclick = reset;
+  grip.onkeydown = e=>{
+    if(e.key === 'Enter'){ reset(); return; }
+    if(!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    resize(card.offsetWidth + (e.key==='ArrowLeft' ? -20 : 20), limits());
+    save(card.offsetWidth);
+  };
+  grip.onpointerdown = e=>{
+    if(!e.isPrimary || e.button !== 0) return;
+    grip.setPointerCapture(e.pointerId);
+    drag = {id:e.pointerId, x:e.clientX, width:card.offsetWidth, max:limits()};
+    grip.classList.add('dragging');
+    document.body.classList.add('sizing-card');
+    tip.textContent = drag.width+' px';
+    moveTip(e);
+  };
+  function moveTip(e){
+    tip.style.left = Math.max(0, e.clientX - 78)+'px';
+    tip.style.top = Math.max(0, e.clientY - 34)+'px';
+  }
+  grip.onpointermove = e=>{
+    if(drag?.id !== e.pointerId) return;
+    resize(drag.width + e.clientX - drag.x, drag.max);
+    moveTip(e);
+  };
+  grip.onlostpointercapture = e=>{
+    if(drag?.id !== e.pointerId) return;
+    if(card.offsetWidth !== drag.width) save(card.offsetWidth);
+    grip.classList.remove('dragging');
+    document.body.classList.remove('sizing-card');
+    drag = null;
+  };
+}
+
 function bindCommon(pages){
+  paintVotes();
+  detailEl.querySelectorAll('.vcard').forEach(bindCardWidth);
   detailEl.querySelectorAll('.pager .pg').forEach(b=>b.onclick=()=>{
     const p=+b.dataset.pg; if(p<1||p>pages) return; curPage=p; render();
     detailEl.scrollTop=0;
@@ -370,6 +598,7 @@ function render(){
 qEl.addEventListener('input', ()=>{ curPage=1; render(); });
 sortEl.addEventListener('change', ()=>{ activeAudio=null; activePv=null; curPage=1; render(); });
 render();
+initVotes();
 </script>
 </body>
 </html>
